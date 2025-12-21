@@ -45,8 +45,10 @@ defmodule EctoAnnotate.MigrationParser do
   end
 
   defp extract_columns(content, table) do
+    # Convert atom to string for regex matching
+    table_name = Atom.to_string(table)
     # Find the create table(:table_name) do ... end block
-    table_pattern = ~r/create\s+table\s*\((?::|"|')#{table}(?::|"|')\)\s+do\s+(.*?)\s+end/si
+    table_pattern = ~r/create\s+table\s*\((?::|"|')#{table_name}(?::|"|')\)\s+do\s+(.*?)\s+end/si
 
     case Regex.run(table_pattern, content) do
       [_, block] ->
@@ -74,8 +76,10 @@ defmodule EctoAnnotate.MigrationParser do
   end
 
   defp extract_add_columns(content, table) do
+    # Convert atom to string for regex matching
+    table_name = Atom.to_string(table)
     # Find add statements within alter table(:table_name) blocks
-    alter_pattern = ~r/alter\s+table\s*\((?::|"|')#{table}(?::|"|')\)\s+do\s+(.*?)\s+end/si
+    alter_pattern = ~r/alter\s+table\s*\((?::|"|')#{table_name}(?::|"|')\)\s+do\s+(.*?)\s+end/si
 
     case Regex.run(alter_pattern, content) do
       [_, block] ->
@@ -135,20 +139,25 @@ defmodule EctoAnnotate.MigrationParser do
       "nil" ->
         nil
 
-      v when String.starts_with?(v, "\"") or String.starts_with?(v, "'") ->
-        String.slice(v, 1..-2)
-
-      v when String.match?(v, ~r/^\d+$/) ->
-        String.to_integer(v)
-
       v ->
-        v
+        cond do
+          String.starts_with?(v, "\"") or String.starts_with?(v, "'") ->
+            String.slice(v, 1..-2)
+
+          String.match?(v, ~r/^\d+$/) ->
+            String.to_integer(v)
+
+          true ->
+            v
+        end
     end
   end
 
   defp extract_indexes(content, table) do
+    # Convert atom to string for regex matching
+    table_name = Atom.to_string(table)
     # Match create index(:table_name, [:column1, :column2])
-    index_pattern = ~r/create\s+index\s*\((?::|"|')#{table}(?::|"|')\s*,\s*\[(.*?)\]\)/i
+    index_pattern = ~r/create\s+index\s*\((?::|"|')#{table_name}(?::|"|')\s*,\s*\[(.*?)\]\)/i
 
     Regex.scan(index_pattern, content)
     |> Enum.map(fn [_, columns] ->

@@ -160,10 +160,12 @@ defmodule EctoAnnotate.Formatter do
   end
 
   defp colorize(text, colors) when is_list(colors) do
-    colors
-    |> (Enum.reduce(text, fn color, acc ->
-          apply(IO.ANSI, color, []) <> acc
-        end) <> IO.ANSI.reset())
+    colored_text =
+      Enum.reduce(colors, text, fn color, acc ->
+        apply(IO.ANSI, color, []) <> acc
+      end)
+
+    colored_text <> IO.ANSI.reset()
   end
 
   defp colorize(text, color) do
