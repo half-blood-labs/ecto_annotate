@@ -18,8 +18,9 @@ defmodule EctoAnnotate.SchemaParser do
   end
 
   defp schema_file?(content) do
-    String.contains?(content, "use Ecto.Schema") or
-      String.contains?(content, "schema ")
+    # Must have both use Ecto.Schema and a schema declaration
+    String.contains?(content, "use Ecto.Schema") and
+      Regex.match?(~r/schema\s+["']/, content)
   end
 
   defp parse_schema(content, file_path) do
@@ -75,12 +76,22 @@ defmodule EctoAnnotate.SchemaParser do
     field_pattern = ~r/field\s+:(\w+)\s*,\s*(:?\w+)(?:\s*,\s*([^,\n]+))?/i
 
     Regex.scan(field_pattern, content)
-    |> Enum.map(fn [_, name, type, opts] ->
-      %{
-        name: String.to_atom(name),
-        type: parse_type(type),
-        opts: parse_field_opts(opts || "")
-      }
+    |> Enum.map(fn match ->
+      case match do
+        [_, name, type, opts] when opts != nil ->
+          %{
+            name: String.to_atom(name),
+            type: parse_type(type),
+            opts: parse_field_opts(opts)
+          }
+
+        [_, name, type] ->
+          %{
+            name: String.to_atom(name),
+            type: parse_type(type),
+            opts: parse_field_opts("")
+          }
+      end
     end)
   end
 

@@ -49,6 +49,7 @@ defmodule EctoAnnotate.Scanner do
       |> find_schema_files()
       |> Enum.map(&SchemaParser.parse/1)
       |> Enum.filter(& &1)
+      |> Enum.filter(& &1.table != nil)
     else
       []
     end
@@ -60,13 +61,18 @@ defmodule EctoAnnotate.Scanner do
     |> Enum.flat_map(fn item ->
       full_path = Path.join(path, item)
 
-      if File.dir?(full_path) do
-        find_schema_files(full_path)
+      # Skip the library's own directory by checking if the directory name is "ecto_annotate"
+      if item == "ecto_annotate" and File.dir?(full_path) do
+        []
       else
-        if String.ends_with?(item, ".ex") do
-          [full_path]
+        if File.dir?(full_path) do
+          find_schema_files(full_path)
         else
-          []
+          if String.ends_with?(item, ".ex") do
+            [full_path]
+          else
+            []
+          end
         end
       end
     end)
@@ -102,10 +108,12 @@ defmodule EctoAnnotate.Scanner do
     }
 
     # Try to use Jason if available, otherwise use inspect
-    if Code.ensure_loaded?(Jason) do
-      IO.puts(Jason.encode!(result, pretty: true))
-    else
-      IO.inspect(result, pretty: true, limit: :infinity)
+    case Code.ensure_loaded?(Jason) do
+      true ->
+        IO.puts(Jason.encode!(result, pretty: true))
+
+      false ->
+        IO.inspect(result, pretty: true, limit: :infinity)
     end
   end
 end
