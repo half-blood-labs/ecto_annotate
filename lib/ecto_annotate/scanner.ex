@@ -108,12 +108,11 @@ defmodule EctoAnnotate.Scanner do
     }
 
     # Try to use Jason if available, otherwise use inspect
-    case Code.ensure_loaded?(Jason) do
-      true ->
-        IO.puts(Jason.encode!(result, pretty: true))
-
-      false ->
-        IO.inspect(result, pretty: true, limit: :infinity)
+    if Code.ensure_loaded?(Jason) do
+      encoded = apply(Jason, :encode!, [result, [pretty: true]])
+      IO.puts(encoded)
+    else
+      IO.inspect(result, pretty: true, limit: :infinity)
     end
   end
 end
