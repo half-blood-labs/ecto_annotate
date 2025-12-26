@@ -14,6 +14,7 @@ defmodule EctoAnnotate.FormatterTest do
   describe "print_table_info/3" do
     test "formats table information correctly" do
       table = :users
+
       schema = %{
         module: TestApp.User,
         table: :users,

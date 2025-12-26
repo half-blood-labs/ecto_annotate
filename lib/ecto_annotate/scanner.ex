@@ -49,7 +49,7 @@ defmodule EctoAnnotate.Scanner do
       |> find_schema_files()
       |> Enum.map(&SchemaParser.parse/1)
       |> Enum.filter(& &1)
-      |> Enum.filter(& &1.table != nil)
+      |> Enum.filter(&(&1.table != nil))
     else
       []
     end
