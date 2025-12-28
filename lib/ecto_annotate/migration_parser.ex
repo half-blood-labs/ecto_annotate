@@ -27,18 +27,40 @@ defmodule EctoAnnotate.MigrationParser do
   end
 
   defp extract_tables(content) do
-    # Match create table(:table_name) do ... end
-    create_pattern = ~r/create\s+table\s*\((?::|"|')(\w+)(?::|"|')\)/i
+    # Match create table(:table_name) or table("table_name") or table('table_name')
+    create_pattern = ~r/create\s+table\s*\((?::(\w+)|"(\w+)"|'(\w+)')\)/i
     # Match alter table(:table_name) do ... end
-    alter_pattern = ~r/alter\s+table\s*\((?::|"|')(\w+)(?::|"|')\)/i
+    alter_pattern = ~r/alter\s+table\s*\((?::(\w+)|"(\w+)"|'(\w+)')\)/i
 
     create_tables =
       Regex.scan(create_pattern, content)
-      |> Enum.map(fn [_, table] -> String.to_atom(table) end)
+      |> Enum.map(fn match ->
+        # The regex captures different groups based on quote style
+        # match[1] = atom, match[2] = double quote, match[3] = single quote
+        table = 
+          cond do
+            Enum.at(match, 1) -> Enum.at(match, 1)  # atom :table_name
+            Enum.at(match, 2) -> Enum.at(match, 2)  # string "table_name"
+            Enum.at(match, 3) -> Enum.at(match, 3)  # string 'table_name'
+            true -> nil
+          end
+        if table, do: String.to_atom(table), else: nil
+      end)
+      |> Enum.filter(& &1)
 
     alter_tables =
       Regex.scan(alter_pattern, content)
-      |> Enum.map(fn [_, table] -> String.to_atom(table) end)
+      |> Enum.map(fn match ->
+        table = 
+          cond do
+            Enum.at(match, 1) -> Enum.at(match, 1)
+            Enum.at(match, 2) -> Enum.at(match, 2)
+            Enum.at(match, 3) -> Enum.at(match, 3)
+            true -> nil
+          end
+        if table, do: String.to_atom(table), else: nil
+      end)
+      |> Enum.filter(& &1)
 
     (create_tables ++ alter_tables)
     |> Enum.uniq()
@@ -48,7 +70,8 @@ defmodule EctoAnnotate.MigrationParser do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
     # Find the create table(:table_name) do ... end block
-    table_pattern = ~r/create\s+table\s*\((?::|"|')#{table_name}(?::|"|')\)\s+do\s+(.*?)\s+end/si
+    # Match table(:table_name), table("table_name"), or table('table_name')
+    table_pattern = ~r/create\s+table\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')\s*\)\s+do\s+(.*?)\s+end/si
 
     case Regex.run(table_pattern, content) do
       [_, block] ->
@@ -62,24 +85,70 @@ defmodule EctoAnnotate.MigrationParser do
 
   defp parse_column_block(block) do
     # Match add :column_name, :type, options
-    # This pattern handles multi-line definitions
-    column_pattern = ~r/add\s+:(\w+)\s*,\s*(:?\w+)(?:[,\s]+([^\n]+))?/i
+    # Handle both simple types like :string and function calls like references(...)
+    # Split by lines and process each add statement
+    block
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.filter(&String.starts_with?(&1, "add"))
+    |> Enum.map(fn line ->
+      # Match: add :column_name, type_expression, options
+      # Type expression can be :string, references(...), etc.
+      case Regex.run(~r/add\s+:(\w+)\s*,\s*([^,]+?)(?:,\s*(.+))?$/, line) do
+        [_, name, type_expr, opts] when opts != nil ->
+          %{
+            name: String.to_atom(name),
+            type: parse_type_expression(String.trim(type_expr)),
+            opts: parse_opts(String.trim(opts))
+          }
 
-    Regex.scan(column_pattern, block)
-    |> Enum.map(fn [_, name, type, opts] ->
-      %{
-        name: String.to_atom(name),
-        type: parse_type(type),
-        opts: parse_opts(opts || "")
-      }
+        [_, name, type_expr] ->
+          # Check if options are embedded in the type expression
+          trimmed = String.trim(type_expr)
+          # Look for comma followed by keyword options after the type
+          case Regex.run(~r/^([^,]+?),\s*(.+)$/, trimmed) do
+            [_, type_part, opts_part] ->
+              %{
+                name: String.to_atom(name),
+                type: parse_type_expression(String.trim(type_part)),
+                opts: parse_opts(String.trim(opts_part))
+              }
+
+            _ ->
+              %{
+                name: String.to_atom(name),
+                type: parse_type_expression(trimmed),
+                opts: %{}
+              }
+          end
+
+        _ ->
+          nil
+      end
     end)
+    |> Enum.filter(& &1)
+  end
+
+  defp parse_type_expression(expr) do
+    expr = String.trim(expr)
+    # Handle function calls like references(:users, ...)
+    if String.starts_with?(expr, "references(") do
+      :references
+    else
+      # Handle simple types like :string, string, etc.
+      expr
+      |> String.replace(":", "")
+      |> String.trim()
+      |> String.to_atom()
+    end
   end
 
   defp extract_add_columns(content, table) do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
     # Find add statements within alter table(:table_name) blocks
-    alter_pattern = ~r/alter\s+table\s*\((?::|"|')#{table_name}(?::|"|')\)\s+do\s+(.*?)\s+end/si
+    # Match table(:table_name), table("table_name"), or table('table_name')
+    alter_pattern = ~r/alter\s+table\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')\s*\)\s+do\s+(.*?)\s+end/si
 
     case Regex.run(alter_pattern, content) do
       [_, block] ->
@@ -157,7 +226,8 @@ defmodule EctoAnnotate.MigrationParser do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
     # Match create index(:table_name, [:column1, :column2])
-    index_pattern = ~r/create\s+index\s*\((?::|"|')#{table_name}(?::|"|')\s*,\s*\[(.*?)\]\)/i
+    # Match index(:table_name), index("table_name"), or index('table_name')
+    index_pattern = ~r/create\s+index\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')\s*,\s*\[(.*?)\]\)/i
 
     Regex.scan(index_pattern, content)
     |> Enum.map(fn [_, columns] ->

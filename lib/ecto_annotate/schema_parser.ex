@@ -73,7 +73,8 @@ defmodule EctoAnnotate.SchemaParser do
 
   defp extract_fields(content) do
     # Extract field definitions
-    field_pattern = ~r/field\s+:(\w+)\s*,\s*(:?\w+)(?:\s*,\s*([^,\n]+))?/i
+    # Handle both field :name, :type and field(:name, :type)
+    field_pattern = ~r/field\s*(?:\(|:)(\w+)\s*,\s*(:?\w+)(?:\s*,\s*([^,\n)]+))?/i
 
     Regex.scan(field_pattern, content)
     |> Enum.map(fn match ->
@@ -82,7 +83,7 @@ defmodule EctoAnnotate.SchemaParser do
           %{
             name: String.to_atom(name),
             type: parse_type(type),
-            opts: parse_field_opts(opts)
+            opts: parse_field_opts(String.trim(opts))
           }
 
         [_, name, type] ->
@@ -136,43 +137,62 @@ defmodule EctoAnnotate.SchemaParser do
   end
 
   defp extract_belongs_to(content) do
-    pattern = ~r/belongs_to\s+:(\w+)\s*,\s*([\w\.]+)/i
+    # Handle both belongs_to :name, Module and belongs_to(:name, Module)
+    patterns = [
+      ~r/belongs_to\(:(\w+),\s*([\w\.]+)\)/,
+      ~r/belongs_to\s+:(\w+)\s*,\s*([\w\.]+)/
+    ]
 
-    Regex.scan(pattern, content)
+    patterns
+    |> Enum.flat_map(&Regex.scan(&1, content))
     |> Enum.map(fn [_, name, module] ->
       %{
         name: String.to_atom(name),
         module: parse_module(module)
       }
     end)
+    |> Enum.uniq_by(& &1.name)
   end
 
   defp extract_has_many(content) do
-    pattern = ~r/has_many\s+:(\w+)\s*,\s*([\w\.]+)/i
+    # Handle both has_many :name, Module and has_many(:name, Module)
+    patterns = [
+      ~r/has_many\(:(\w+),\s*([\w\.]+)\)/,
+      ~r/has_many\s+:(\w+)\s*,\s*([\w\.]+)/
+    ]
 
-    Regex.scan(pattern, content)
+    patterns
+    |> Enum.flat_map(&Regex.scan(&1, content))
     |> Enum.map(fn [_, name, module] ->
       %{
         name: String.to_atom(name),
         module: parse_module(module)
       }
     end)
+    |> Enum.uniq_by(& &1.name)
   end
 
   defp extract_has_one(content) do
-    pattern = ~r/has_one\s+:(\w+)\s*,\s*([\w\.]+)/i
+    # Handle both has_one :name, Module and has_one(:name, Module)
+    patterns = [
+      ~r/has_one\(:(\w+),\s*([\w\.]+)\)/,
+      ~r/has_one\s+:(\w+)\s*,\s*([\w\.]+)/
+    ]
 
-    Regex.scan(pattern, content)
+    patterns
+    |> Enum.flat_map(&Regex.scan(&1, content))
     |> Enum.map(fn [_, name, module] ->
       %{
         name: String.to_atom(name),
         module: parse_module(module)
       }
     end)
+    |> Enum.uniq_by(& &1.name)
   end
 
   defp extract_many_to_many(content) do
-    pattern = ~r/many_to_many\s+:(\w+)\s*,\s*([\w\.]+)/i
+    # Handle both many_to_many :name, Module and many_to_many(:name, Module)
+    pattern = ~r/many_to_many\s*(?:\(|:)(\w+)\s*,\s*([\w\.]+?)(?:\)|$)/i
 
     Regex.scan(pattern, content)
     |> Enum.map(fn [_, name, module] ->
