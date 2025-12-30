@@ -29,14 +29,61 @@ defmodule EctoAnnotate.SchemaParser do
     fields = extract_fields(content)
     associations = extract_associations(content)
     timestamps = has_timestamps?(content)
+    primary_key_type = detect_primary_key_type(content)
 
     %{
       module: module_name,
       table: table,
       fields: fields,
-      associations: associations,
+      associations: enrich_associations_with_id_type(associations, primary_key_type),
       timestamps: timestamps,
+      primary_key_type: primary_key_type,
       file: file_path
+    }
+  end
+
+  defp detect_primary_key_type(content) do
+    # Check if schema uses @primary_key or @foreign_key_type with binary_id
+    cond do
+      Regex.match?(~r/@primary_key\s*\{.*type:\s*:binary_id,?/, content) ->
+        :binary_id
+
+      Regex.match?(~r/@primary_key\s*\{.*type:\s*Ecto\.UUID,?/, content) ->
+        :binary_id
+
+      Regex.match?(~r/@foreign_key_type\s*:binary_id/, content) ->
+        :binary_id
+
+      String.contains?(content, "@primary_key false") ->
+        nil
+
+      String.contains?(content, "binary_id: true") ->
+        :binary_id
+
+      true ->
+        :id  # Default is integer id
+    end
+  end
+
+  defp enrich_associations_with_id_type(associations, primary_key_type) do
+    # Add id_type to each association
+    %{
+      belongs_to:
+        Enum.map(associations.belongs_to, fn assoc ->
+          Map.put(assoc, :id_type, primary_key_type)
+        end),
+      has_many:
+        Enum.map(associations.has_many, fn assoc ->
+          Map.put(assoc, :id_type, primary_key_type)
+        end),
+      has_one:
+        Enum.map(associations.has_one, fn assoc ->
+          Map.put(assoc, :id_type, primary_key_type)
+        end),
+      many_to_many:
+        Enum.map(associations.many_to_many, fn assoc ->
+          Map.put(assoc, :id_type, primary_key_type)
+        end)
     }
   end
 
