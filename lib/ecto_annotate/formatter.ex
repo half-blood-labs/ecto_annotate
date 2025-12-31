@@ -21,7 +21,11 @@ defmodule EctoAnnotate.Formatter do
     colorize(text, @colors.header)
   end
 
-  def print_table_info(table, schema, migration_info) do
+  def print_table_info(table, schema, migration_info, opts \\ []) do
+    show_primary_keys = Map.get(opts, :show_primary_keys, true)
+    show_indexes = Map.get(opts, :show_indexes, true)
+    show_foreign_keys = Map.get(opts, :show_foreign_keys, true)
+
     IO.puts("")
     IO.puts(separator("=", 80))
     IO.puts(colorize("Table: #{table}", @colors.table_name))
@@ -33,8 +37,23 @@ defmodule EctoAnnotate.Formatter do
       IO.puts("")
     end
 
+    # Print primary key
+    if show_primary_keys do
+      print_primary_key(schema, migration_info)
+    end
+
     # Print columns
     print_columns(schema, migration_info)
+
+    # Print indexes
+    if show_indexes do
+      print_indexes(migration_info)
+    end
+
+    # Print foreign keys
+    if show_foreign_keys do
+      print_foreign_keys(migration_info)
+    end
 
     # Print associations
     print_associations(schema.associations)
@@ -144,15 +163,88 @@ defmodule EctoAnnotate.Formatter do
     end
   end
 
+  defp print_primary_key(schema, migration_info) do
+    primary_key = Map.get(migration_info, :primary_key)
+    schema_pk_type = Map.get(schema, :primary_key_type)
+
+    if primary_key || schema_pk_type do
+      IO.puts(colorize("Primary Key:", @colors.header))
+      IO.puts(separator("-", 80))
+      
+      pk_type = schema_pk_type || primary_key || :id
+      pk_type_str = format_id_type(pk_type)
+      
+      IO.puts(colorize("  #{pk_type_str}", @colors.column_name))
+      IO.puts("")
+    end
+  end
+
+  defp print_indexes(migration_info) do
+    indexes = Map.get(migration_info, :indexes, [])
+
+    if indexes != [] do
+      IO.puts(colorize("Indexes:", @colors.header))
+      IO.puts(separator("-", 80))
+
+      Enum.each(indexes, fn index ->
+        columns_str = Enum.map(index.columns, &"#{&1}") |> Enum.join(", ")
+        index_name = colorize("  #{index.name}", @colors.column_name)
+        columns = colorize("[#{columns_str}]", @colors.column_type)
+        unique = if index.unique, do: colorize(" (unique)", @colors.dim), else: ""
+
+        IO.puts("#{index_name}: #{columns}#{unique}")
+      end)
+
+      IO.puts("")
+    end
+  end
+
+  defp print_foreign_keys(migration_info) do
+    foreign_keys = Map.get(migration_info, :foreign_keys, [])
+
+    if foreign_keys != [] do
+      IO.puts(colorize("Foreign Keys:", @colors.header))
+      IO.puts(separator("-", 80))
+
+      Enum.each(foreign_keys, fn fk ->
+        column_name = colorize("  #{fk.column}", @colors.column_name)
+        
+        if fk.references_table do
+          ref_str = colorize("#{fk.column} -> #{fk.references_table}.id", @colors.column_type)
+          
+          opts_list = []
+          opts_list = if fk.on_delete, do: opts_list ++ ["on_delete: #{fk.on_delete}"], else: opts_list
+          opts_list = if fk.on_update, do: opts_list ++ ["on_update: #{fk.on_update}"], else: opts_list
+          
+          opts_str = if opts_list != [], do: " (#{Enum.join(opts_list, ", ")})", else: ""
+          
+          IO.puts("#{column_name}: #{ref_str}#{colorize(opts_str, @colors.dim)}")
+        end
+      end)
+
+      IO.puts("")
+    end
+  end
+
   defp print_association_type(type_name, associations, color) when associations != [] do
     Enum.each(associations, fn assoc ->
       name = colorize("  #{type_name}", color)
       module = colorize("#{inspect(assoc.module)}", @colors.association)
-      IO.puts("#{name} :#{assoc.name} -> #{module}")
+      
+      # Add ID type information
+      id_type = Map.get(assoc, :id_type, :id)
+      id_type_str = format_id_type(id_type)
+      
+      IO.puts("#{name} :#{assoc.name} -> #{module} (#{id_type_str})")
     end)
   end
 
   defp print_association_type(_, _, _), do: nil
+
+  defp format_id_type(:binary_id), do: "binary_id"
+  defp format_id_type(:id), do: "integer id"
+  defp format_id_type(nil), do: "no primary key"
+  defp format_id_type(type), do: "#{type}"
 
   defp separator(char, length) do
     String.duplicate(char, length)
