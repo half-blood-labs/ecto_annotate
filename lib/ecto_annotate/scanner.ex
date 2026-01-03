@@ -19,7 +19,7 @@ defmodule EctoAnnotate.Scanner do
     schemas = scan_schemas(project_root, config)
 
     # Convert opts to map and merge with config
-    opts_map = 
+    opts_map =
       case opts do
         list when is_list(list) -> Enum.into(list, %{})
         map when is_map(map) -> map
@@ -30,13 +30,17 @@ defmodule EctoAnnotate.Scanner do
     format_output(migrations, schemas, Map.merge(config, opts_map))
   end
 
-  defp scan_migrations(project_root, config) do
+  # Make these functions public so they can be used by the mix task
+  def scan_migrations(project_root, config) do
     migrations_path = Map.get(config, :migrations_path, "priv/repo/migrations")
-    migrations_path = if Path.type(migrations_path) == :relative do
-      Path.join(project_root, migrations_path)
-    else
-      migrations_path
-    end
+    
+    # Handle both relative and absolute paths
+    migrations_path = 
+      if String.starts_with?(migrations_path, "/") do
+        migrations_path
+      else
+        Path.join(project_root, migrations_path)
+      end
 
     if File.exists?(migrations_path) do
       migrations_path
@@ -55,13 +59,16 @@ defmodule EctoAnnotate.Scanner do
     end
   end
 
-  defp scan_schemas(project_root, config) do
+  def scan_schemas(project_root, config) do
     schemas_path = Map.get(config, :schemas_path, "lib")
-    schemas_path = if Path.type(schemas_path) == :relative do
-      Path.join(project_root, schemas_path)
-    else
-      schemas_path
-    end
+    
+    # Handle both relative and absolute paths
+    schemas_path = 
+      if String.starts_with?(schemas_path, "/") do
+        schemas_path
+      else
+        Path.join(project_root, schemas_path)
+      end
 
     exclude = Map.get(config, :exclude, ["ecto_annotate"])
 
@@ -82,12 +89,11 @@ defmodule EctoAnnotate.Scanner do
     |> Enum.flat_map(fn item ->
       full_path = Path.join(path, item)
 
-      # Skip excluded directories
-      should_exclude = Enum.any?(exclude, fn excl ->
-        item == excl or String.contains?(full_path, "/#{excl}/")
-      end)
+      # Skip excluded directories - only check if the directory name itself matches
+      # Don't check full path to avoid excluding legitimate subdirectories
+      should_exclude = File.dir?(full_path) and Enum.member?(exclude, item)
 
-      if should_exclude and File.dir?(full_path) do
+      if should_exclude do
         []
       else
         if File.dir?(full_path) do
