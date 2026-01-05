@@ -61,7 +61,8 @@ defmodule EctoAnnotate.SchemaParser do
         :binary_id
 
       true ->
-        :id  # Default is integer id
+        # Default is integer id
+        :id
     end
   end
 

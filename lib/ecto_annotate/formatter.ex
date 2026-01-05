@@ -170,10 +170,10 @@ defmodule EctoAnnotate.Formatter do
     if primary_key || schema_pk_type do
       IO.puts(colorize("Primary Key:", @colors.header))
       IO.puts(separator("-", 80))
-      
+
       pk_type = schema_pk_type || primary_key || :id
       pk_type_str = format_id_type(pk_type)
-      
+
       IO.puts(colorize("  #{pk_type_str}", @colors.column_name))
       IO.puts("")
     end
@@ -208,16 +208,20 @@ defmodule EctoAnnotate.Formatter do
 
       Enum.each(foreign_keys, fn fk ->
         column_name = colorize("  #{fk.column}", @colors.column_name)
-        
+
         if fk.references_table do
           ref_str = colorize("#{fk.column} -> #{fk.references_table}.id", @colors.column_type)
-          
+
           opts_list = []
-          opts_list = if fk.on_delete, do: opts_list ++ ["on_delete: #{fk.on_delete}"], else: opts_list
-          opts_list = if fk.on_update, do: opts_list ++ ["on_update: #{fk.on_update}"], else: opts_list
-          
+
+          opts_list =
+            if fk.on_delete, do: opts_list ++ ["on_delete: #{fk.on_delete}"], else: opts_list
+
+          opts_list =
+            if fk.on_update, do: opts_list ++ ["on_update: #{fk.on_update}"], else: opts_list
+
           opts_str = if opts_list != [], do: " (#{Enum.join(opts_list, ", ")})", else: ""
-          
+
           IO.puts("#{column_name}: #{ref_str}#{colorize(opts_str, @colors.dim)}")
         end
       end)
@@ -230,11 +234,11 @@ defmodule EctoAnnotate.Formatter do
     Enum.each(associations, fn assoc ->
       name = colorize("  #{type_name}", color)
       module = colorize("#{inspect(assoc.module)}", @colors.association)
-      
+
       # Add ID type information
       id_type = Map.get(assoc, :id_type, :id)
       id_type_str = format_id_type(id_type)
-      
+
       IO.puts("#{name} :#{assoc.name} -> #{module} (#{id_type_str})")
     end)
   end

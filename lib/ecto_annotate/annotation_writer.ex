@@ -9,7 +9,7 @@ defmodule EctoAnnotate.AnnotationWriter do
     case File.read(file_path) do
       {:ok, content} ->
         schema = SchemaParser.parse(file_path)
-        
+
         if schema && schema.table do
           migration_info = Map.get(migrations, schema.table, %{})
           annotation = generate_annotation(schema, migration_info)
@@ -49,72 +49,82 @@ defmodule EctoAnnotate.AnnotationWriter do
 
     # Add columns
     columns = combine_columns(schema.fields, migration_info)
-    column_lines = 
+
+    column_lines =
       if columns != [] do
-        ["# Columns:"] ++ 
-        Enum.map(columns, fn col -> "#   #{format_column_for_annotation(col)}" end) ++ [""]
+        ["# Columns:"] ++
+          Enum.map(columns, fn col -> "#   #{format_column_for_annotation(col)}" end) ++ [""]
       else
         []
       end
 
     # Add indexes
     indexes = Map.get(migration_info, :indexes, [])
+
     index_lines =
       if indexes != [] do
         ["# Indexes:"] ++
-        Enum.map(indexes, fn idx -> 
-          unique_str = if idx.unique, do: " (unique)", else: ""
-          "#   index_#{schema.table}_on_#{Enum.join(Enum.map(idx.columns, &Atom.to_string/1), "_and_")}: [#{Enum.join(Enum.map(idx.columns, &Atom.to_string/1), ", ")}]#{unique_str}"
-        end) ++ [""]
+          Enum.map(indexes, fn idx ->
+            unique_str = if idx.unique, do: " (unique)", else: ""
+
+            "#   index_#{schema.table}_on_#{Enum.join(Enum.map(idx.columns, &Atom.to_string/1), "_and_")}: [#{Enum.join(Enum.map(idx.columns, &Atom.to_string/1), ", ")}]#{unique_str}"
+          end) ++ [""]
       else
         []
       end
 
     # Add foreign keys
     foreign_keys = Map.get(migration_info, :foreign_keys, [])
+
     fk_lines =
       if foreign_keys != [] do
         ["# Foreign Keys:"] ++
-        Enum.map(foreign_keys, fn fk ->
-          if fk.references_table do
-            opts_list = []
-            opts_list = if fk.on_delete, do: opts_list ++ ["on_delete: #{fk.on_delete}"], else: opts_list
-            opts_list = if fk.on_update, do: opts_list ++ ["on_update: #{fk.on_update}"], else: opts_list
-            opts_str = if opts_list != [], do: " (#{Enum.join(opts_list, ", ")})", else: ""
-            "#   #{fk.column} -> #{fk.references_table}.id#{opts_str}"
-          end
-        end) ++ [""]
+          Enum.map(foreign_keys, fn fk ->
+            if fk.references_table do
+              opts_list = []
+
+              opts_list =
+                if fk.on_delete, do: opts_list ++ ["on_delete: #{fk.on_delete}"], else: opts_list
+
+              opts_list =
+                if fk.on_update, do: opts_list ++ ["on_update: #{fk.on_update}"], else: opts_list
+
+              opts_str = if opts_list != [], do: " (#{Enum.join(opts_list, ", ")})", else: ""
+              "#   #{fk.column} -> #{fk.references_table}.id#{opts_str}"
+            end
+          end) ++ [""]
       else
         []
       end
 
     # Add associations
     associations = schema.associations
-    has_associations = 
+
+    has_associations =
       associations.belongs_to != [] or
-      associations.has_many != [] or
-      associations.has_one != [] or
-      associations.many_to_many != []
+        associations.has_many != [] or
+        associations.has_one != [] or
+        associations.many_to_many != []
 
     assoc_lines =
       if has_associations do
         ["# Associations:"] ++
-        Enum.map(associations.belongs_to, fn assoc ->
-          id_type = format_id_type(Map.get(assoc, :id_type, :id))
-          "#   belongs_to :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
-        end) ++
-        Enum.map(associations.has_one, fn assoc ->
-          id_type = format_id_type(Map.get(assoc, :id_type, :id))
-          "#   has_one :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
-        end) ++
-        Enum.map(associations.has_many, fn assoc ->
-          id_type = format_id_type(Map.get(assoc, :id_type, :id))
-          "#   has_many :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
-        end) ++
-        Enum.map(associations.many_to_many, fn assoc ->
-          id_type = format_id_type(Map.get(assoc, :id_type, :id))
-          "#   many_to_many :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
-        end) ++ [""]
+          Enum.map(associations.belongs_to, fn assoc ->
+            id_type = format_id_type(Map.get(assoc, :id_type, :id))
+            "#   belongs_to :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
+          end) ++
+          Enum.map(associations.has_one, fn assoc ->
+            id_type = format_id_type(Map.get(assoc, :id_type, :id))
+            "#   has_one :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
+          end) ++
+          Enum.map(associations.has_many, fn assoc ->
+            id_type = format_id_type(Map.get(assoc, :id_type, :id))
+            "#   has_many :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
+          end) ++
+          Enum.map(associations.many_to_many, fn assoc ->
+            id_type = format_id_type(Map.get(assoc, :id_type, :id))
+            "#   many_to_many :#{assoc.name} -> #{inspect(assoc.module)} (#{id_type})"
+          end) ++ [""]
       else
         []
       end
@@ -201,7 +211,7 @@ defmodule EctoAnnotate.AnnotationWriter do
   defp insert_annotation(content, annotation, :top, _schema) do
     # Remove existing annotation block
     content = remove_annotation_block(content)
-    
+
     # Find defmodule line
     case String.split(content, "defmodule", parts: 2) do
       [before_module, rest] ->
@@ -223,11 +233,11 @@ defmodule EctoAnnotate.AnnotationWriter do
   defp insert_annotation(content, annotation, :before, schema) do
     # Remove existing annotation block
     content = remove_annotation_block(content)
-    
+
     # Find schema declaration using simple string split
     table_name = Atom.to_string(schema.table)
     schema_declaration = "schema \"#{table_name}\" do"
-    
+
     case String.split(content, schema_declaration, parts: 2) do
       [before_schema, rest] when rest != "" ->
         # Insert annotation before schema declaration
@@ -236,6 +246,7 @@ defmodule EctoAnnotate.AnnotationWriter do
       _ ->
         # Try with single quotes
         schema_declaration_single = "schema '#{table_name}' do"
+
         case String.split(content, schema_declaration_single, parts: 2) do
           [before_schema, rest] when rest != "" ->
             before_schema <> annotation <> "\n" <> schema_declaration_single <> rest
@@ -251,11 +262,14 @@ defmodule EctoAnnotate.AnnotationWriter do
     # Remove existing annotation block
     # Match from "# == Schema Information" to the line before "defmodule" or "schema"
     pattern = ~r/# == Schema Information.*?\n(?=defmodule|schema\s+["'])/s
-    
+
     content
     |> String.replace(pattern, "")
-    |> String.replace(~r/\n{3,}/, "\n\n")  # Clean up multiple newlines
-    |> String.replace(~r/\A\n+/, "")  # Remove leading newlines
-    |> String.trim_leading()  # Remove any leading whitespace
+    # Clean up multiple newlines
+    |> String.replace(~r/\n{3,}/, "\n\n")
+    # Remove leading newlines
+    |> String.replace(~r/\A\n+/, "")
+    # Remove any leading whitespace
+    |> String.trim_leading()
   end
 end

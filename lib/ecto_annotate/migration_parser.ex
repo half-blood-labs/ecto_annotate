@@ -23,13 +23,14 @@ defmodule EctoAnnotate.MigrationParser do
       columns = extract_columns(content, table)
       primary_key = extract_primary_key(content, table)
       foreign_keys = extract_foreign_keys(content, table)
-      
-      {table, %{
-        columns: columns,
-        indexes: extract_indexes(content, table),
-        primary_key: primary_key,
-        foreign_keys: foreign_keys
-      }}
+
+      {table,
+       %{
+         columns: columns,
+         indexes: extract_indexes(content, table),
+         primary_key: primary_key,
+         foreign_keys: foreign_keys
+       }}
     end)
     |> Enum.into(%{})
   end
@@ -240,7 +241,7 @@ defmodule EctoAnnotate.MigrationParser do
   defp extract_indexes(content, table) do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
-    
+
     # Match create unique_index(:table_name, [:column1, :column2])
     unique_index_pattern =
       ~r/create\s+unique_index\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')\s*,\s*\[(.*?)\]\)/i
@@ -253,10 +254,12 @@ defmodule EctoAnnotate.MigrationParser do
       Regex.scan(unique_index_pattern, content)
       |> Enum.map(fn [_, columns] ->
         columns_list = parse_index_columns(columns)
+
         %{
           columns: columns_list,
           unique: true,
-          name: "index_#{table_name}_on_#{Enum.join(Enum.map(columns_list, &Atom.to_string/1), "_and_")}"
+          name:
+            "index_#{table_name}_on_#{Enum.join(Enum.map(columns_list, &Atom.to_string/1), "_and_")}"
         }
       end)
 
@@ -264,10 +267,12 @@ defmodule EctoAnnotate.MigrationParser do
       Regex.scan(regular_index_pattern, content)
       |> Enum.map(fn [_, columns] ->
         columns_list = parse_index_columns(columns)
+
         %{
           columns: columns_list,
           unique: false,
-          name: "index_#{table_name}_on_#{Enum.join(Enum.map(columns_list, &Atom.to_string/1), "_and_")}"
+          name:
+            "index_#{table_name}_on_#{Enum.join(Enum.map(columns_list, &Atom.to_string/1), "_and_")}"
         }
       end)
 
@@ -287,13 +292,14 @@ defmodule EctoAnnotate.MigrationParser do
   defp extract_primary_key(content, table) do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
-    
+
     # Match create table(:table_name, primary_key: false)
     # Match create table(:table_name) # defaults to :id
     # Match create table(:table_name, primary_key: :uuid)
-    
-    table_pattern = ~r/create\s+table\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')(?:,\s*([^\)]+))?\)/i
-    
+
+    table_pattern =
+      ~r/create\s+table\s*\((?::#{table_name}|"#{table_name}"|'#{table_name}')(?:,\s*([^\)]+))?\)/i
+
     case Regex.run(table_pattern, content) do
       [_, opts] when opts != nil ->
         # Parse options
@@ -302,7 +308,8 @@ defmodule EctoAnnotate.MigrationParser do
         else
           case Regex.run(~r/primary_key:\s*:(\w+)/, opts) do
             [_, pk_type] -> String.to_atom(pk_type)
-            _ -> :id  # Default
+            # Default
+            _ -> :id
           end
         end
 
@@ -315,7 +322,8 @@ defmodule EctoAnnotate.MigrationParser do
           if String.contains?(content, "binary_id") or String.contains?(content, "Ecto.UUID") do
             :binary_id
           else
-            :id  # Default primary key
+            # Default primary key
+            :id
           end
         end
     end
@@ -324,7 +332,7 @@ defmodule EctoAnnotate.MigrationParser do
   defp extract_foreign_keys(content, table) do
     # Convert atom to string for regex matching
     table_name = Atom.to_string(table)
-    
+
     # Match references(:table, on_delete: :delete_all, on_update: :restrict)
     # This is extracted from columns, but we'll parse it separately here
     table_pattern =
@@ -333,12 +341,13 @@ defmodule EctoAnnotate.MigrationParser do
     case Regex.run(table_pattern, content) do
       [_, block] ->
         # Find all add statements with references
-        references_pattern = ~r/add\s+:(\w+)\s*,\s*references\s*\((?::(\w+)|"(\w+)"|'(\w+)')(?:,\s*([^\)]+))?\)/i
+        references_pattern =
+          ~r/add\s+:(\w+)\s*,\s*references\s*\((?::(\w+)|"(\w+)"|'(\w+)')(?:,\s*([^\)]+))?\)/i
 
         Regex.scan(references_pattern, block)
         |> Enum.map(fn match ->
           [_, column_name, ref_atom, ref_double, ref_single, opts_string] = match
-          
+
           # Extract referenced table (one of the groups will be non-nil)
           ref_table = ref_atom || ref_double || ref_single
 

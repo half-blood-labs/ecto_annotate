@@ -45,9 +45,9 @@ defmodule Mix.Tasks.EctoAnnotate do
     {opts, _, _} = OptionParser.parse(args, switches: @switches, aliases: @aliases)
 
     # Convert opts to map format for Config
-    opts_map = 
+    opts_map =
       opts
-      |> Enum.map(fn 
+      |> Enum.map(fn
         {:format, "json"} -> {:format, :json}
         {:format, val} -> {:format, val}
         {:position, "top"} -> {:position, :top}
@@ -76,18 +76,18 @@ defmodule Mix.Tasks.EctoAnnotate do
 
   defp annotate_files(config) do
     project_root = File.cwd!()
-    
+
     # Scan migrations
     migrations = Scanner.scan_migrations(project_root, config)
-    
+
     # Scan schemas
     schemas = Scanner.scan_schemas(project_root, config)
-    
+
     # Get position from config
     position = Map.get(config, :position, :before)
-    
+
     IO.puts("Annotating schema files...")
-    
+
     results =
       schemas
       |> Enum.map(fn schema ->
@@ -104,7 +104,7 @@ defmodule Mix.Tasks.EctoAnnotate do
 
     success_count = Enum.count(results, &(&1 == :ok))
     total_count = length(results)
-    
+
     IO.puts("")
     IO.puts("Annotated #{success_count}/#{total_count} schema files.")
   end
@@ -112,9 +112,9 @@ defmodule Mix.Tasks.EctoAnnotate do
   defp remove_annotations(config) do
     project_root = File.cwd!()
     schemas = Scanner.scan_schemas(project_root, config)
-    
+
     IO.puts("Removing annotations from schema files...")
-    
+
     results =
       schemas
       |> Enum.map(fn schema ->
@@ -131,7 +131,7 @@ defmodule Mix.Tasks.EctoAnnotate do
 
     success_count = Enum.count(results, &(&1 == :ok))
     total_count = length(results)
-    
+
     IO.puts("")
     IO.puts("Removed annotations from #{success_count}/#{total_count} schema files.")
   end

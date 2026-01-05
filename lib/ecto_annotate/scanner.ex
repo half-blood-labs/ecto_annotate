@@ -33,9 +33,9 @@ defmodule EctoAnnotate.Scanner do
   # Make these functions public so they can be used by the mix task
   def scan_migrations(project_root, config) do
     migrations_path = Map.get(config, :migrations_path, "priv/repo/migrations")
-    
+
     # Handle both relative and absolute paths
-    migrations_path = 
+    migrations_path =
       if String.starts_with?(migrations_path, "/") do
         migrations_path
       else
@@ -61,9 +61,9 @@ defmodule EctoAnnotate.Scanner do
 
   def scan_schemas(project_root, config) do
     schemas_path = Map.get(config, :schemas_path, "lib")
-    
+
     # Handle both relative and absolute paths
-    schemas_path = 
+    schemas_path =
       if String.starts_with?(schemas_path, "/") do
         schemas_path
       else

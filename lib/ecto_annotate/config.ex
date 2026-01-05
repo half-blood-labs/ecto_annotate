@@ -26,7 +26,7 @@ defmodule EctoAnnotate.Config do
       end
 
     # Convert opts from keyword list to map if needed
-    opts_map = 
+    opts_map =
       case opts do
         list when is_list(list) -> Enum.into(list, %{})
         map when is_map(map) -> map
