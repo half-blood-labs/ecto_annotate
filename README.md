@@ -1,6 +1,22 @@
-# EctoAnnotate
+<div align="center">
 
-A powerful Mix task to annotate your Ecto schemas with comprehensive database information - inspired by Ruby's `annotate` gem and `schema_plus`.
+```
+██████╗  ██████╗████████╗ ██████╗      █████╗ ███╗   ██╗███╗   ██╗ ██████╗ ████████╗ █████╗ ████████╗███████╗
+██╔══██╗██╔════╝╚══██╔══╝██╔═══██╗    ██╔══██╗████╗  ██║████╗  ██║██╔═══██╗╚══██╔══╝██╔══██╗╚══██╔══╝██╔════╝
+██████╔╝██║        ██║   ██║   ██║    ███████║██╔██╗ ██║██╔██╗ ██║██║   ██║   ██║   ███████║   ██║   █████╗
+██╔══██╗██║        ██║   ██║   ██║    ██╔══██║██║╚██╗██║██║╚██╗██║██║   ██║   ██║   ██╔══██║   ██║   ██╔══╝
+██████╔╝╚██████╗   ██║   ╚██████╔╝    ██║  ██║██║ ╚████║██║ ╚████║╚██████╔╝   ██║   ██║  ██║   ██║   ███████╗
+╚═════╝  ╚═════╝   ╚═╝    ╚═════╝     ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═══╝ ╚═════╝    ╚═╝   ╚═╝  ╚═╝   ╚═╝   ╚══════╝
+```
+
+**A powerful Mix task to annotate your Ecto schemas with comprehensive database information**
+
+*Inspired by Ruby's `annotate` gem and `schema_plus`*
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Elixir](https://img.shields.io/badge/Elixir-1.16+-purple.svg)](https://elixir-lang.org/)
+
+</div>
 
 ## Features
 
