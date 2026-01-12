@@ -2,7 +2,7 @@ defmodule EctoAnnotate.MixProject do
   use Mix.Project
 
   @version "0.1.0"
-  @source_url "https://github.com/yourusername/ecto_annotate"
+  @source_url "https://github.com/half-blood-labs/ecto_annotate"
 
   def project do
     [
@@ -27,7 +27,8 @@ defmodule EctoAnnotate.MixProject do
   defp deps do
     [
       {:ecto, "~> 3.0", optional: true},
-      {:ecto_sql, "~> 3.0", optional: true}
+      {:ecto_sql, "~> 3.0", optional: true},
+      {:ex_doc, ">= 0.0.0", only: :dev, runtime: false}
     ]
   end
 
@@ -40,7 +41,7 @@ defmodule EctoAnnotate.MixProject do
 
   defp package do
     [
-      maintainers: ["Your Name"],
+      maintainers: ["Junaid Farooq"],
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url}
     ]
