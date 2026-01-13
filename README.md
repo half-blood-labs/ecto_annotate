@@ -13,6 +13,8 @@
 
 *Inspired by Ruby's `annotate` gem and `schema_plus`*
 
+[![Hex.pm](https://img.shields.io/hexpm/v/ecto_annotate.svg)](https://hex.pm/packages/ecto_annotate)
+[![Hex.pm Downloads](https://img.shields.io/hexpm/dt/ecto_annotate.svg)](https://hex.pm/packages/ecto_annotate)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Elixir](https://img.shields.io/badge/Elixir-1.16+-purple.svg)](https://elixir-lang.org/)
 
